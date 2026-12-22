@@ -1,0 +1,70 @@
+name: Checks
+# Tests commits of the private project that have no result yet.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency: checks
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    environment: Proj
+    timeout-minutes: 5
+    outputs:
+      commits: ${{ steps.find.outputs.commits }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: find
+        env: &keys
+          PROJECT_REPO: ${{ secrets.PROJECT_REPO }}
+          RESULTS_REPO: ${{ secrets.RESULTS_REPO }}
+          PROJECT_KEY: ${{ secrets.PROJKEY }}
+          RESULTS_KEY: ${{ secrets.PROJKEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/find.sh
+  test:
+    name: test ${{ strategy.job-index }}
+    needs: find
+    if: needs.find.outputs.commits != '[]'
+    runs-on: ubuntu-latest
+    environment: Proj
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        commit: ${{ fromJSON(needs.find.outputs.commits) }}
+    env:
+      SHA: ${{ matrix.commit.sha }}
+      EXP: ${{ matrix.commit.exp }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+      - name: Fetch
+        id: fetch
+        env: *keys
+        run: bash scripts/check.sh fetch
+      - name: Test
+        run: bash scripts/check.sh test
+      - name: Lock the result
+        id: lock
+        if: always() && steps.fetch.outcome == 'success' # otherwise the next run tries again
+        run: bash scripts/check.sh publish
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.lock.outcome == 'success'
+        with:
+          name: check-${{ matrix.commit.sha }}
+          path: ${{ runner.temp }}/out/*.bin
+          retention-days: 1
+          compression-level: 0
+      - name: Result
+        run: test "$(cat "$RUNNER_TEMP/result.txt")" = passed

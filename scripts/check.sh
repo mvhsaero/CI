@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# check.sh fetch | test | publish: tests one commit. The keys are only given to the first step.
+. "$(dirname "$0")/lib.sh"
+hex "$SHA" 40
+BASE=53b96d9072e29adb25caddcb68caf0a493dfeaa1
+log="$T/$SHA.txt"
+case "$1" in
+  fetch)
+    if [ "$EXP" = true ]; then fetch_commit p "$SHA" 53b96d9072e29adb25caddcb68caf0a493dfeaa1; else fetch_commit p "$SHA"; fi ;;
+  test)
+    cd p; ok=passed
+    { private scripts/fetch-dojo.sh && private node --test test/*.test.mjs; } > "$log" 2>&1 || ok=failed
+    if [ "$EXP" = true ] && [ $ok = passed ]; then
+      { private node scripts/build.mjs && git show "$BASE:armies/candidate.json" > "$T/v0.json" \
+        && private node scripts/baseline.mjs --seeds 100-129 --pool house starter v0="$T/v0.json" current=armies/candidate.json; } >> "$log" 2>&1 || ok=failed
+    fi
+    echo "$ok" > "$T/ok" ;;
+  publish)
+    ok="$(cat "$T/ok" 2> /dev/null || echo failed)"; [ -f "$log" ] || echo "The run stopped before the tests." > "$log"
+    echo "$ok" > "$T/result.txt"
+    seal "check-$SHA" "$log" "$T/result.txt"
+    echo "Tests $ok" ;;
+esac
