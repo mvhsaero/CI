@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - env:
           PROJECT_REPO: ${{ secrets.PROJECT_REPO }}
           RESULTS_REPO: ${{ secrets.RESULTS_REPO }}
@@ -30,3 +32,4 @@ jobs:
           ask "project says" "repos/$PROJECT_REPO" .id
           ask "results say" "repos/$RESULTS_REPO" .id
           ask "private repositories it sees" "user/repos?per_page=100&visibility=private" length
+          sed "s#$PROJECT_REPO#project#g; s#$RESULTS_REPO#results#g" "$T/hidden.log" | grep -iE 'fatal|error|denied|write' | sort | uniq -c | sed 's/^/git said: /' || true
