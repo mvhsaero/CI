@@ -5,31 +5,22 @@ on:
 permissions:
   contents: read
 jobs:
-  keys:
+  test:
     runs-on: ubuntu-latest
     environment: Proj
-    timeout-minutes: 3
+    timeout-minutes: 10
+    env:
+      SHA: 52f696553268a68ff24e13c96c6513ee20fc4955
+      EXP: false
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
       - env:
           PROJECT_REPO: ${{ secrets.PROJECT_REPO }}
-          RESULTS_REPO: ${{ secrets.RESULTS_REPO }}
           PROJECT_KEY: ${{ secrets.PROJKEY }}
-          RESULTS_KEY: ${{ secrets.PROJKEY }}
-        run: |
-          . scripts/lib.sh
-          say() { if "${@:2}" > /dev/null 2>&1; then echo "$1: yes"; else echo "$1: no"; fi; }
-          [[ "$PROJECT_KEY" =~ ^github_pat_[A-Za-z0-9_]+$ ]] && echo "looks like a new token: yes" || echo "looks like a new token: no"
-          say "reads the project" project git ls-remote "$PROJECT_URL" HEAD
-          say "reads the results" results git ls-remote "$RESULTS_URL" HEAD
-          git init -q x; git -C x -c user.name=CI -c user.email=ci@users.noreply.github.com commit -q --allow-empty -m try
-          say "could write to the project" project git -C x push --dry-run "$PROJECT_URL" HEAD:refs/heads/ci-try
-          say "could write to the results" results git -C x push --dry-run "$RESULTS_URL" HEAD:refs/heads/ci-try
-          ask() { printf '%s: ' "$1"; GH_TOKEN="$PROJECT_KEY" gh api "$2" --jq "$3" 2>&1 | tail -1 | sed "s#$PROJECT_REPO#project#g; s#$RESULTS_REPO#results#g" | cut -c1-300; }
-          ask "token belongs to" user .login
-          ask "project says" "repos/$PROJECT_REPO" .id
-          ask "results say" "repos/$RESULTS_REPO" .id
-          ask "private repositories it sees" "user/repos?per_page=100&visibility=private" length
-          sed "s#$PROJECT_REPO#project#g; s#$RESULTS_REPO#results#g" "$T/hidden.log" | grep -iE 'fatal|error|denied|write' | sort | uniq -c | sed 's/^/git said: /' || true
+        run: bash scripts/check.sh fetch
+      - run: bash scripts/check.sh test; echo "Tests $(cat "$RUNNER_TEMP/ok")"

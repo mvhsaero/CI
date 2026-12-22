@@ -10,6 +10,7 @@ concurrency: checks
 jobs:
   find:
     runs-on: ubuntu-latest
+    environment: Proj
     timeout-minutes: 5
     outputs:
       commits: ${{ steps.find.outputs.commits }}
@@ -21,7 +22,7 @@ jobs:
         env: &keys
           PROJECT_REPO: ${{ secrets.PROJECT_REPO }}
           RESULTS_REPO: ${{ secrets.RESULTS_REPO }}
-          PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
+          PROJECT_KEY: ${{ secrets.PROJKEY }}
           RESULTS_KEY: ${{ secrets.RESULTS_KEY }}
         run: bash scripts/find.sh
   test:
@@ -29,6 +30,7 @@ jobs:
     needs: find
     if: needs.find.outputs.commits != '[]'
     runs-on: ubuntu-latest
+    environment: Proj
     timeout-minutes: 30
     strategy:
       fail-fast: false

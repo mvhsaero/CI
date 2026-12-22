@@ -17,6 +17,7 @@ env:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    environment: Proj
     timeout-minutes: 10
     outputs:
       parts: ${{ steps.plan.outputs.parts }}
@@ -31,13 +32,14 @@ jobs:
         env: &keys
           PROJECT_REPO: ${{ secrets.PROJECT_REPO }}
           RESULTS_REPO: ${{ secrets.RESULTS_REPO }}
-          PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
+          PROJECT_KEY: ${{ secrets.PROJKEY }}
           RESULTS_KEY: ${{ secrets.RESULTS_KEY }}
         run: bash scripts/simulate.sh plan
   play:
     name: part ${{ matrix.part }}
     needs: plan
     runs-on: ubuntu-latest
+    environment: Proj
     timeout-minutes: 30
     strategy:
       max-parallel: 20
