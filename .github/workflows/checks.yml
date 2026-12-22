@@ -42,11 +42,12 @@ jobs:
         with:
           node-version: 22
       - name: Fetch
+        id: fetch
         env: *keys
         run: bash scripts/check.sh fetch
       - name: Test
         run: bash scripts/check.sh test
       - name: Publish
-        if: always()
+        if: always() && steps.fetch.outcome == 'success' # otherwise the next run tries again
         env: *keys
         run: bash scripts/check.sh publish

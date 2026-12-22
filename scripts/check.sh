@@ -9,10 +9,10 @@ case "$1" in
     if [ "$EXP" = true ]; then fetch_commit p "$SHA" 53b96d9072e29adb25caddcb68caf0a493dfeaa1; else fetch_commit p "$SHA"; fi ;;
   test)
     cd p; ok=passed
-    { scripts/fetch-dojo.sh && node --test test/*.test.mjs; } > "$log" 2>&1 || ok=failed
+    { private scripts/fetch-dojo.sh && private node --test test/*.test.mjs; } > "$log" 2>&1 || ok=failed
     if [ "$EXP" = true ] && [ $ok = passed ]; then
-      { node scripts/build.mjs && git show "$BASE:armies/candidate.json" > "$T/v0.json" \
-        && node scripts/baseline.mjs --seeds 100-129 --pool house starter v0="$T/v0.json" current=armies/candidate.json; } >> "$log" 2>&1 || ok=failed
+      { private node scripts/build.mjs && git show "$BASE:armies/candidate.json" > "$T/v0.json" \
+        && private node scripts/baseline.mjs --seeds 100-129 --pool house starter v0="$T/v0.json" current=armies/candidate.json; } >> "$log" 2>&1 || ok=failed
     fi
     echo "$ok" > "$T/ok" ;;
   publish)
