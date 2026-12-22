@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# check.sh fetch | test | publish: tests one commit. The keys are only given to the first and last step.
+# check.sh fetch | test | publish: tests one commit. The keys are only given to the first step.
 . "$(dirname "$0")/lib.sh"
 hex "$SHA" 40
 BASE=53b96d9072e29adb25caddcb68caf0a493dfeaa1
@@ -18,9 +18,6 @@ case "$1" in
   publish)
     ok="$(cat "$T/ok" 2> /dev/null || echo failed)"; [ -f "$log" ] || echo "The run stopped before the tests." > "$log"
     echo "$ok" > "$T/result.txt"
-    save "check/$SHA" "$log" "$T/result.txt" || fail "Could not save the result"
-    state=success; [ "$ok" = passed ] || state=failure
-    GH_TOKEN="$PROJECT_KEY" gh api "repos/$PROJECT_REPO/statuses/$SHA" -f state=$state -f context=Tests -f description="Tests $ok" \
-      -f target_url="${GITHUB_SERVER_URL:-}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}" > /dev/null 2>> "$T/hidden.log" || echo "::warning::This token may not mark commits"
-    echo "Tests $ok"; [ "$ok" = passed ] ;;
+    seal "check-$SHA" "$log" "$T/result.txt"
+    echo "Tests $ok" ;;
 esac

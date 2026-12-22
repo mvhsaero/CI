@@ -3,6 +3,8 @@
 . "$(dirname "$0")/lib.sh"
 refs="$(project git ls-remote "$PROJECT_URL" 'refs/heads/*' 'refs/pull/*/head')" || fail "Could not read the project"
 tested="$(results git ls-remote "$RESULTS_URL" 'refs/heads/check/*')" || fail "Could not read the results"
+recent="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[].name | select(startswith("check-")) | "x\trefs/heads/check/" + ltrimstr("check-")')" || fail "Could not read earlier runs"
+tested="$tested"$'\n'"$recent"
 todo="$(jq -nc --arg refs "$refs" --arg tested "$tested" '
   def rows: split("\n") | map(select(length > 0) | split("\t") | {sha: .[0], ref: .[1]});
   ($tested | rows | map(.ref | ltrimstr("refs/heads/check/"))) as $done

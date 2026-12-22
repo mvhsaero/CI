@@ -2,6 +2,7 @@
 set -euo pipefail
 T="${RUNNER_TEMP:-$(mktemp -d)}"
 PROJECT_URL="${PROJECT_URL:-https://github.com/${PROJECT_REPO:-}.git}"; RESULTS_URL="${RESULTS_URL:-https://github.com/${RESULTS_REPO:-}.git}"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fail() { echo "::error::$1"; exit 1; }
 hex() { [[ "$1" =~ ^[0-9a-f]{$2}$ ]] || fail "Bad input"; }
 # Project code may not write to the public run page either.
@@ -25,14 +26,8 @@ fetch_commit() {
   git -C "$dir" checkout -q "$1" 2>> "$T/hidden.log" || fail "Could not read the project"
 }
 
-# save BRANCH FILES...: every result is one commit on its own branch, so runs never wait for each other
-save() {
-  local b="$1" d; shift; d="$(mktemp -d "$T/s.XXXXXX")"; cp "$@" "$d"
-  git -C "$d" init -q 2> /dev/null; git -C "$d" add -A
-  git -C "$d" -c user.name=CI -c user.email=ci@users.noreply.github.com commit -qm "$b" > /dev/null
-  retry results git -C "$d" push -qf "$RESULTS_URL" "HEAD:refs/heads/$b"
-}
-load() { # BRANCH FOLDER
-  mkdir -p "$2"; git -C "$2" init -q 2> /dev/null
-  retry results git -C "$2" fetch -q --depth 1 "$RESULTS_URL" "refs/heads/$1" && git -C "$2" checkout -q FETCH_HEAD 2>> "$T/hidden.log"
+# seal NAME FILES...: locks files so that only the owner of the private key can open them. Nothing else ever leaves a run.
+seal() {
+  local n="$1" d; shift; d="$(mktemp -d "$T/s.XXXXXX")"; cp "$@" "$d"; mkdir -p "$T/out"
+  tar czf - -C "$d" . | openssl cms -encrypt -binary -aes-256-cbc -outform DER -out "$T/out/$n.bin" "$HERE/results.pem" 2>> "$T/hidden.log" || fail "Could not lock the result"
 }
