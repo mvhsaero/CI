@@ -15,5 +15,5 @@ This repository is public, so it holds only the files that start a run. Code is 
 | Secret | What it is |
 |---|---|
 | `PROJECT_REPO`, `RESULTS_REPO` | Names of the private repositories |
-| `PROJECT_KEY` | Read-only deploy key of the project |
-| `RESULTS_KEY` | Deploy key that only writes to the results repository |
+| `PROJECT_KEY` | Token that reads the project and marks commits as passed or failed. It can't change code |
+| `RESULTS_KEY` | Token that only writes to the results repository |

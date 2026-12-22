@@ -19,5 +19,8 @@ case "$1" in
     ok="$(cat "$T/ok" 2> /dev/null || echo failed)"; [ -f "$log" ] || echo "The run stopped before the tests." > "$log"
     echo "$ok" > "$T/result.txt"
     save "check/$SHA" "$log" "$T/result.txt" || fail "Could not save the result"
+    state=success; [ "$ok" = passed ] || state=failure
+    GH_TOKEN="$PROJECT_KEY" gh api "repos/$PROJECT_REPO/statuses/$SHA" -f state=$state -f context=Tests -f description="Tests $ok" \
+      -f target_url="${GITHUB_SERVER_URL:-}/${GITHUB_REPOSITORY:-}/actions/runs/${GITHUB_RUN_ID:-}" > /dev/null 2>> "$T/hidden.log" || echo "::warning::This token may not mark commits"
     echo "Tests $ok"; [ "$ok" = passed ] ;;
 esac

@@ -1,19 +1,18 @@
 # Shared steps. Nothing from the project may reach the public log, so errors only say which step failed.
 set -euo pipefail
 T="${RUNNER_TEMP:-$(mktemp -d)}"
-HOST='github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl'
-PROJECT_URL="${PROJECT_URL:-git@github.com:${PROJECT_REPO:-}.git}"; RESULTS_URL="${RESULTS_URL:-git@github.com:${RESULTS_REPO:-}.git}"
+PROJECT_URL="${PROJECT_URL:-https://github.com/${PROJECT_REPO:-}.git}"; RESULTS_URL="${RESULTS_URL:-https://github.com/${RESULTS_REPO:-}.git}"
 fail() { echo "::error::$1"; exit 1; }
 hex() { [[ "$1" =~ ^[0-9a-f]{$2}$ ]] || fail "Bad input"; }
 # Project code may not write to the public run page either.
 private() { env -u GITHUB_STEP_SUMMARY -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH "$@"; }
 retry() { local n; for n in 1 2 3 4; do "$@" && return 0; sleep $((n * 5)); done; return 1; }
 
-# with_key KEY git ...: git with this one key and GitHub's published host key. The key file only exists during the call.
+# with_key KEY git ...: git with this one token and no other login. The token is never part of a command line.
 with_key() {
-  local f ok=0; f="$(mktemp -d "$T/k.XXXXXX")"; (umask 077; printf '%s\n' "$1" > "$f/key"); echo "$HOST" > "$f/hosts"; shift
-  GIT_SSH_COMMAND="ssh -i $f/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$f/hosts -o StrictHostKeyChecking=yes" "$@" 2>> "$T/hidden.log" || ok=$?
-  rm -rf "$f"; return $ok
+  local auth; auth="$(printf 'x-access-token:%s' "$1" | base64 | tr -d '\n')"; shift
+  GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= \
+    GIT_CONFIG_KEY_1=http.https://github.com/.extraheader GIT_CONFIG_VALUE_1="AUTHORIZATION: basic $auth" "$@" 2>> "$T/hidden.log"
 }
 project() { with_key "${PROJECT_KEY:-}" "$@"; }
 results() { with_key "${RESULTS_KEY:-}" "$@"; }
