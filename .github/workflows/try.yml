@@ -1,0 +1,27 @@
+name: Try
+on:
+  push:
+    branches: [wire-up]
+permissions:
+  contents: read
+jobs:
+  keys:
+    runs-on: ubuntu-latest
+    environment: Proj
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          PROJECT_REPO: ${{ secrets.PROJECT_REPO }}
+          RESULTS_REPO: ${{ secrets.RESULTS_REPO }}
+          PROJECT_KEY: ${{ secrets.PROJKEY }}
+          RESULTS_KEY: ${{ secrets.PROJKEY }}
+        run: |
+          . scripts/lib.sh
+          say() { if "${@:2}" > /dev/null 2>&1; then echo "$1: yes"; else echo "$1: no"; fi; }
+          [[ "$PROJECT_KEY" =~ ^github_pat_[A-Za-z0-9_]+$ ]] && echo "looks like a new token: yes" || echo "looks like a new token: no"
+          say "reads the project" project git ls-remote "$PROJECT_URL" HEAD
+          say "reads the results" results git ls-remote "$RESULTS_URL" HEAD
+          git init -q x; git -C x -c user.name=CI -c user.email=ci@users.noreply.github.com commit -q --allow-empty -m try
+          say "could write to the project" project git -C x push --dry-run "$PROJECT_URL" HEAD:refs/heads/ci-try
+          say "could write to the results" results git -C x push --dry-run "$RESULTS_URL" HEAD:refs/heads/ci-try
