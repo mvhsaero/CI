@@ -25,3 +25,8 @@ jobs:
           git init -q x; git -C x -c user.name=CI -c user.email=ci@users.noreply.github.com commit -q --allow-empty -m try
           say "could write to the project" project git -C x push --dry-run "$PROJECT_URL" HEAD:refs/heads/ci-try
           say "could write to the results" results git -C x push --dry-run "$RESULTS_URL" HEAD:refs/heads/ci-try
+          ask() { printf '%s: ' "$1"; GH_TOKEN="$PROJECT_KEY" gh api "$2" --jq "$3" 2>&1 | tail -1 | sed "s#$PROJECT_REPO#project#g; s#$RESULTS_REPO#results#g" | cut -c1-300; }
+          ask "token belongs to" user .login
+          ask "project says" "repos/$PROJECT_REPO" .id
+          ask "results say" "repos/$RESULTS_REPO" .id
+          ask "private repositories it sees" "user/repos?per_page=100&visibility=private" length
