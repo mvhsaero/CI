@@ -17,11 +17,7 @@ case "$1" in
     echo "$ok" > "$T/ok" ;;
   publish)
     ok="$(cat "$T/ok" 2> /dev/null || echo failed)"; [ -f "$log" ] || echo "The run stopped before the tests." > "$log"
-    tag="checks-$(date -u +%Y-%m)"
-    results release view "$tag" || results release create "$tag" --title "$tag" --notes "Test logs, one file per commit" || true
-    retry results release upload "$tag" "$log" --clobber || fail "Could not save the result"
-    state=success; [ "$ok" = passed ] || state=failure
-    project api "repos/$PROJECT_REPO/statuses/$SHA" -f state=$state -f context="Tests" -f description="Tests $ok" \
-      -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null || echo "::warning::The key may not mark commits"
+    echo "$ok" > "$T/result.txt"
+    save "check/$SHA" "$log" "$T/result.txt" || fail "Could not save the result"
     echo "Tests $ok"; [ "$ok" = passed ] ;;
 esac
