@@ -1,0 +1,52 @@
+name: Checks
+# Tests commits of the private project that have no result yet.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: checks
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      commits: ${{ steps.find.outputs.commits }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: find
+        env: &keys
+          PROJECT_REPO: ${{ secrets.PROJECT_REPO }}
+          RESULTS_REPO: ${{ secrets.RESULTS_REPO }}
+          PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
+          RESULTS_KEY: ${{ secrets.RESULTS_KEY }}
+        run: bash scripts/find.sh
+  test:
+    name: test ${{ strategy.job-index }}
+    needs: find
+    if: needs.find.outputs.commits != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        commit: ${{ fromJSON(needs.find.outputs.commits) }}
+    env:
+      SHA: ${{ matrix.commit.sha }}
+      EXP: ${{ matrix.commit.exp }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Fetch
+        env: *keys
+        run: bash scripts/check.sh fetch
+      - name: Test
+        run: bash scripts/check.sh test
+      - name: Publish
+        if: always()
+        env: *keys
+        run: bash scripts/check.sh publish

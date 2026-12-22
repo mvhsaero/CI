@@ -1,0 +1,58 @@
+name: Simulations
+run-name: Simulation ${{ inputs.id }}
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: Random id, 16 hex digits
+        required: true
+      commit:
+        description: Commit that holds the request
+        required: true
+permissions:
+  contents: read
+env:
+  ID: ${{ inputs.id }}
+  SHA: ${{ inputs.commit }}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+      - id: plan
+        env: &keys
+          PROJECT_REPO: ${{ secrets.PROJECT_REPO }}
+          RESULTS_REPO: ${{ secrets.RESULTS_REPO }}
+          PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
+          RESULTS_KEY: ${{ secrets.RESULTS_KEY }}
+        run: bash scripts/simulate.sh plan
+  play:
+    name: part ${{ matrix.part }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      max-parallel: 20
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.24.0
+      - name: Fetch
+        env: *keys
+        run: bash scripts/simulate.sh fetch
+      - name: Play
+        run: bash scripts/simulate.sh play
+      - name: Save
+        env: *keys
+        run: bash scripts/simulate.sh save
