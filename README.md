@@ -12,7 +12,7 @@ This repository is public, so it holds only the files that start a run. Code is 
 
 **Never** print project output here, upload anything that isn't locked (`seal` in `scripts/lib.sh`) or use the Actions cache. All of it is public. Locked files are deleted after one day.
 
-`results.pem` can only lock files, not open them.
+`results.pem` and `results-2.pem` are the public certificates of two team members. They can only lock files, not open them. Every result is locked for both, and either private key opens it.
 
 | Secret | What it is |
 |---|---|
