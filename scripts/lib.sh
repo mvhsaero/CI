@@ -26,8 +26,8 @@ fetch_commit() {
   git -C "$dir" checkout -q "$1" 2>> "$T/hidden.log" || fail "Could not read the project"
 }
 
-# seal NAME FILES...: locks files so that only the owner of the private key can open them. Nothing else ever leaves a run.
+# seal NAME FILES...: locks files so that only the owners of the two private keys can open them, each with their own key. Nothing else ever leaves a run.
 seal() {
   local n="$1" d; shift; d="$(mktemp -d "$T/s.XXXXXX")"; cp "$@" "$d"; mkdir -p "$T/out"
-  tar czf - -C "$d" . | openssl cms -encrypt -binary -aes-256-cbc -outform DER -out "$T/out/$n.bin" "$HERE/results.pem" 2>> "$T/hidden.log" || fail "Could not lock the result"
+  tar czf - -C "$d" . | openssl cms -encrypt -binary -aes-256-cbc -outform DER -out "$T/out/$n.bin" "$HERE/results.pem" "$HERE/results-2.pem" 2>> "$T/hidden.log" || fail "Could not lock the result"
 }
