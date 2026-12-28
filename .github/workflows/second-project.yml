@@ -1,0 +1,79 @@
+name: Second project
+# Tests new commits of the second private project and reports passed or failed back to it as a commit status.
+on:
+  schedule:
+    - cron: "17 * * * *" # only a safety net: the project starts a run itself after a push
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency: second-project
+jobs:
+  find:
+    runs-on: ubuntu-24.04
+    environment: Proj
+    timeout-minutes: 5
+    outputs:
+      commits: ${{ steps.find.outputs.commits }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: find
+        env: &keys
+          PROJECT_REPO: ${{ secrets.PROJECT2_REPO }}
+          PROJECT_KEY: ${{ secrets.PROJECT2_KEY }}
+        run: bash scripts/second-project.sh find
+  test:
+    name: second ${{ strategy.job-index }}
+    needs: find
+    if: needs.find.outputs.commits != '[]'
+    runs-on: ubuntu-24.04
+    environment: Proj
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        sha: ${{ fromJSON(needs.find.outputs.commits) }}
+    env:
+      SHA: ${{ matrix.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Prepare
+        run: bash scripts/second-project.sh prepare
+      - name: Fetch
+        id: fetch
+        env: *keys
+        run: bash scripts/second-project.sh fetch
+      - name: Test
+        run: bash scripts/second-project.sh test
+      - name: Lock the output
+        id: lock
+        if: always() && steps.fetch.outcome == 'success'
+        run: bash scripts/second-project.sh lock
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.lock.outcome == 'success'
+        with:
+          name: second-${{ matrix.sha }}
+          path: ${{ runner.temp }}/locked/second-${{ matrix.sha }}.bin
+          retention-days: 1
+          compression-level: 0
+  report: # on its own machine, so the key never meets project code
+    needs: [find, test]
+    if: always() && needs.find.result == 'success' && needs.find.outputs.commits != '[]'
+    runs-on: ubuntu-24.04
+    environment: Proj
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - env:
+          PROJECT_REPO: ${{ secrets.PROJECT2_REPO }}
+          PROJECT_KEY: ${{ secrets.PROJECT2_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          COMMITS: ${{ needs.find.outputs.commits }}
+        run: bash scripts/second-project.sh report
