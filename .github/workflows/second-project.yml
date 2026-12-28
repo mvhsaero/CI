@@ -58,7 +58,7 @@ jobs:
         if: always() && steps.lock.outcome == 'success'
         with:
           name: second-${{ matrix.sha }}
-          path: ${{ runner.temp }}/out/*.bin
+          path: ${{ runner.temp }}/locked/second-${{ matrix.sha }}.bin
           retention-days: 1
           compression-level: 0
   report: # on its own machine, so the key never meets project code

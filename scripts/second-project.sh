@@ -10,7 +10,7 @@ tell() {
     -f target_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null || fail "Could not report a result"
 }
 case "$1" in
-  find) # main and open pull requests without a result. Lost runs (pending for an hour) and stopped ones are tried again, stopped ones twice.
+  find) # main and branches with a pull request that have no result yet. Lost runs (pending for an hour) and stopped ones are tried again, stopped ones twice.
     [ -n "$PROJECT_REPO" ] && [ -n "$PROJECT_KEY" ] || fail "The second project's secrets are missing"
     refs="$(project git ls-remote "$PROJECT_URL" 'refs/heads/*' 'refs/pull/*/head')" || fail "Could not read the project"
     todo=()
@@ -31,14 +31,14 @@ case "$1" in
     if private bash tools/ci/run.sh > "$T/all.txt" 2>&1; then echo "Tests passed"; else fail "Tests failed"; fi ;;
   lock) # this project's output is locked with its own certificate
     hex "$SHA" 40; [ -f "$T/all.txt" ] || echo "The run stopped before the tests." > "$T/all.txt"
-    mkdir -p "$T/out"
-    openssl cms -encrypt -binary -aes-256-cbc -outform DER -in "$T/all.txt" -out "$T/out/second-$SHA.bin" "$HERE/results-second.pem" 2>> "$T/hidden.log" || fail "Could not lock the result" ;;
-  report) # the test jobs are named after their place in the list. Only a failed Test step counts as failed.
-    jobs="$(retry gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | "\(.name)\t\(if .conclusion == "failure" and all(.steps[]; .name != "Test" or .conclusion != "failure") then "stopped" else .conclusion end)"' 2>> "$T/hidden.log")" || fail "Could not read this run"
+    rm -rf "$T/locked"; mkdir "$T/locked" # only the file made here is uploaded
+    openssl cms -encrypt -binary -aes-256-cbc -outform DER -in "$T/all.txt" -out "$T/locked/second-$SHA.bin" "$HERE/results-second.pem" 2>> "$T/hidden.log" || fail "Could not lock the result" ;;
+  report) # the test jobs are named after their place in the list. Only a failed Test step counts as failed, and the newest attempt counts.
+    jobs="$(retry gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all&per_page=100" --jq '.jobs | sort_by(.run_attempt)[] | "\(.name)\t\(if .conclusion == "failure" and all(.steps[]; .name != "Test" or .conclusion != "failure") then "stopped" else .conclusion end)"' 2>> "$T/hidden.log")" || fail "Could not read this run"
     n=0
     for sha in $(jq -r '.[]' <<< "$COMMITS"); do
       hex "$sha" 40
-      case "$(awk -F'\t' -v j="second $n" '$1 == j {print $2}' <<< "$jobs")" in
+      case "$(awk -F'\t' -v j="second $n" '$1 == j {r = $2} END {print r}' <<< "$jobs")" in
         success) tell "$sha" success "All checks passed" ;;
         failure) tell "$sha" failure "Failed" ;;
         *) tell "$sha" error "The run stopped before it finished" ;;
